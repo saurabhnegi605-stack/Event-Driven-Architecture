@@ -1,0 +1,14 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Build
+target/
+*.class
+
+# Secrets
+.env
+
+# OS
+.DS_Store
