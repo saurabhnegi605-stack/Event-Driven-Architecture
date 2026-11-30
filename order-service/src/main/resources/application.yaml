@@ -22,8 +22,19 @@ spring:
       acks: all
       properties:
         spring.json.add.type.headers: false
+    consumer:
+      group-id: order-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+      properties:
+        spring.json.value.default.type: com.saurabh.orderservice.event.InventoryResultEvent
+        spring.json.use.type.headers: false
+        spring.json.trusted.packages: com.saurabh.orderservice.event
+
 
 app:
   kafka:
     topics:
       order-events: order-events
+      inventory-events: inventory-events

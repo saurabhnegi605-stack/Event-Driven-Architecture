@@ -2,8 +2,10 @@ package com.saurabh.orderservice.service;
 
 import com.saurabh.orderservice.domain.Order;
 import com.saurabh.orderservice.domain.OrderItem;
+import com.saurabh.orderservice.domain.OrderStatus;
 import com.saurabh.orderservice.dto.CreateOrderRequest;
 import com.saurabh.orderservice.dto.OrderResponse;
+import com.saurabh.orderservice.event.InventoryResultEvent;
 import com.saurabh.orderservice.event.OrderCreatedEvent;
 import com.saurabh.orderservice.exception.OrderNotFoundException;
 import com.saurabh.orderservice.messaging.OrderEventPublisher;
@@ -43,5 +45,27 @@ public class OrderService {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new OrderNotFoundException(id));
         return OrderResponse.from(order);
+    }
+
+    @Transactional
+    public void handleInventoryResult(InventoryResultEvent event) {
+        Order order = orderRepository.findById(event.orderId()).orElse(null);
+        if (order == null) {
+            log.warn("Inventory result for unknown orderId={} eventId={}, ignoring", event.orderId(), event.eventId());
+            return;
+        }
+        if (order.getStatus() != OrderStatus.PENDING) {
+            log.warn("Order {} is already {}, ignoring eventId={}", order.getId(), order.getStatus(), event.eventId());
+            return;
+        }
+
+        if (event.status() == InventoryResultEvent.Status.RESERVED) {
+            order.confirm();
+            log.info("Order {} CONFIRMED", order.getId());
+        } else {
+            order.reject(event.reason());
+            log.info("Order {} REJECTED reason={}", order.getId(), event.reason());
+        }
+        // no save() call needed: the entity is managed, so Hibernate flushes the change at commit
     }
 }

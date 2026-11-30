@@ -30,6 +30,9 @@ public class Order {
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
 
+    @Column(name = "rejection_reason")
+    private String rejectionReason;
+
     protected Order() {
         // required by JPA
     }
@@ -47,10 +50,20 @@ public class Order {
         this.totalAmount = this.totalAmount.add(item.lineTotal());
     }
 
+    public void confirm() {
+        this.status = OrderStatus.CONFIRMED;
+    }
+
+    public void reject(String reason) {
+        this.status = OrderStatus.REJECTED;
+        this.rejectionReason = reason;
+    }
+
     public Long getId() { return id; }
     public String getCustomerEmail() { return customerEmail; }
     public OrderStatus getStatus() { return status; }
     public BigDecimal getTotalAmount() { return totalAmount; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public List<OrderItem> getItems() { return items; }
+    public String getRejectionReason() { return rejectionReason; }
 }

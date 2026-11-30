@@ -11,6 +11,7 @@ public record OrderResponse(
         Long id,
         String customerEmail,
         OrderStatus status,
+        String rejectionReason,
         BigDecimal totalAmount,
         LocalDateTime createdAt,
         List<Item> items
@@ -26,6 +27,7 @@ public record OrderResponse(
                 order.getId(),
                 order.getCustomerEmail(),
                 order.getStatus(),
+                order.getRejectionReason(),
                 order.getTotalAmount(),
                 order.getCreatedAt(),
                 order.getItems().stream().map(Item::from).toList()
