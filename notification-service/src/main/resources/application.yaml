@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: jdbc:mysql://localhost:3307/notification_db?allowPublicKeyRetrieval=true&useSSL=false
+    username: notification_user
+    password: notification123
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  mail:
+    host: localhost
+    port: 1025
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+      properties:
+        spring.json.value.default.type: com.saurabh.notificationservice.event.InventoryResultEvent
+        spring.json.use.type.headers: false
+        spring.json.trusted.packages: com.saurabh.notificationservice.event
+
+app:
+  mail:
+    from: no-reply@orderprocessing.local
+  kafka:
+    topics:
+      inventory-events: inventory-events
