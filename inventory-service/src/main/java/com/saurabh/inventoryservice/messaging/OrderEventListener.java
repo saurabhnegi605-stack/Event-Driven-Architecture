@@ -24,7 +24,6 @@ public class OrderEventListener {
     @KafkaListener(topics = "${app.kafka.topics.order-events}", groupId = "inventory-service")
     public void onOrderCreated(OrderCreatedEvent event) {
         log.info("Received OrderCreated orderId={} eventId={}", event.orderId(), event.eventId());
-        InventoryResultEvent result = inventoryService.reserveStock(event);
-        publisher.publish(result);
+        inventoryService.reserveStock(event).ifPresent(publisher::publish);
     }
 }

@@ -21,4 +21,16 @@ public interface InventoryItemRepository extends JpaRepository<InventoryItem, Lo
                AND i.availableQuantity >= :qty
             """)
     int reserve(@Param("sku") String sku, @Param("qty") int qty);
+
+    /**
+     * Puts stock back. Used to undo earlier items of an order when a later item fails.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE InventoryItem i
+               SET i.availableQuantity = i.availableQuantity + :qty,
+                   i.updatedAt = CURRENT_TIMESTAMP
+             WHERE i.sku = :sku
+            """)
+    int release(@Param("sku") String sku, @Param("qty") int qty);
 }

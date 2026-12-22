@@ -1,0 +1,1 @@
+ALTER TABLE notifications ADD CONSTRAINT uk_notifications_event_id UNIQUE (event_id);
