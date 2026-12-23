@@ -8,10 +8,11 @@ import com.saurabh.orderservice.dto.OrderResponse;
 import com.saurabh.orderservice.event.InventoryResultEvent;
 import com.saurabh.orderservice.event.OrderCreatedEvent;
 import com.saurabh.orderservice.exception.OrderNotFoundException;
-import com.saurabh.orderservice.messaging.OrderEventPublisher;
+import com.saurabh.orderservice.outbox.OutboxService;
 import com.saurabh.orderservice.repository.OrderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,13 +22,17 @@ public class OrderService {
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
     private final OrderRepository orderRepository;
-    private final OrderEventPublisher eventPublisher;
+    private final OutboxService outboxService ;
+    private final String orderEventsTopic ;
 
-    public OrderService(OrderRepository orderRepository, OrderEventPublisher eventPublisher) {
+    public OrderService(OrderRepository orderRepository, OutboxService outboxService,
+                        @Value("${app.kafka.topics.order-events}") String orderEventsTopic) {
         this.orderRepository = orderRepository;
-        this.eventPublisher = eventPublisher;
+        this.outboxService = outboxService;
+        this.orderEventsTopic = orderEventsTopic;
     }
 
+    @Transactional
     public OrderResponse createOrder(CreateOrderRequest request) {
         Order order = new Order(request.customerEmail());
         request.items().forEach(i ->
@@ -36,7 +41,9 @@ public class OrderService {
         Order saved = orderRepository.save(order);
         log.info("Order saved id={} status={} total={}", saved.getId(), saved.getStatus(), saved.getTotalAmount());
 
-        eventPublisher.publishOrderCreated(OrderCreatedEvent.from(saved));
+        OrderCreatedEvent event = OrderCreatedEvent.from(saved);
+        outboxService.save(orderEventsTopic, String.valueOf(saved.getId()),
+                event.eventId(), "OrderCreated", event);
         return OrderResponse.from(saved);
     }
 
@@ -66,6 +73,5 @@ public class OrderService {
             order.reject(event.reason());
             log.info("Order {} REJECTED reason={}", order.getId(), event.reason());
         }
-        // no save() call needed: the entity is managed, so Hibernate flushes the change at commit
     }
 }

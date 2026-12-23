@@ -3,6 +3,7 @@ package com.saurabh.inventoryservice.service;
 import com.saurabh.inventoryservice.domain.ProcessedEvent;
 import com.saurabh.inventoryservice.event.InventoryResultEvent;
 import com.saurabh.inventoryservice.event.OrderCreatedEvent;
+import com.saurabh.inventoryservice.outbox.OutboxService;
 import com.saurabh.inventoryservice.repository.InventoryItemRepository;
 import com.saurabh.inventoryservice.repository.ProcessedEventRepository;
 import java.util.ArrayList;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,24 +22,28 @@ public class InventoryService {
 
     private final InventoryItemRepository repository;
     private final ProcessedEventRepository processedEventRepository;
+    private final OutboxService outboxService;
+    private final String inventoryEventsTopic;
 
     public InventoryService(InventoryItemRepository repository,
-                            ProcessedEventRepository processedEventRepository) {
+                            ProcessedEventRepository processedEventRepository,
+                            OutboxService outboxService,
+                            @Value("${app.kafka.topics.inventory-events}") String inventoryEventsTopic) {
         this.repository = repository;
         this.processedEventRepository = processedEventRepository;
+        this.outboxService = outboxService;
+        this.inventoryEventsTopic = inventoryEventsTopic;
     }
 
     /**
-     * Idempotent: the same eventId is processed only once.
-     * The "processed" marker and the stock changes commit (or roll back) together.
-     *
-     * @return the result event to publish, or empty if this event was already processed
+     * One transaction: processed-event marker + stock changes + outbox row.
+     * A duplicate event is skipped and writes nothing.
      */
     @Transactional
-    public Optional<InventoryResultEvent> reserveStock(OrderCreatedEvent event) {
+    public void reserveStock(OrderCreatedEvent event) {
         if (processedEventRepository.existsByEventId(event.eventId())) {
             log.warn("Duplicate event eventId={} orderId={}, skipping", event.eventId(), event.orderId());
-            return Optional.empty();
+            return;
         }
         // The unique constraint is the safety net if two threads ever race here.
         processedEventRepository.save(new ProcessedEvent(event.eventId()));
@@ -50,11 +56,17 @@ public class InventoryService {
                 reserved.forEach(r -> repository.release(r.sku(), r.quantity()));
                 String reason = "Insufficient stock or unknown SKU: " + item.sku();
                 log.warn("Reservation failed orderId={} reason={}", event.orderId(), reason);
-                return Optional.of(InventoryResultEvent.failed(event.orderId(), event.customerEmail(), reason));
+                queue(InventoryResultEvent.failed(event.orderId(), event.customerEmail(), reason), "InventoryFailed");
+                return;
             }
             reserved.add(item);
         }
         log.info("Stock reserved for orderId={}", event.orderId());
-        return Optional.of(InventoryResultEvent.reserved(event.orderId(), event.customerEmail()));
+        queue(InventoryResultEvent.reserved(event.orderId(), event.customerEmail()), "InventoryReserved");
+    }
+
+    private void queue(InventoryResultEvent result, String eventType) {
+        outboxService.save(inventoryEventsTopic, String.valueOf(result.orderId()),
+                result.eventId(), eventType, result);
     }
 }
