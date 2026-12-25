@@ -64,8 +64,8 @@ public class KafkaErrorHandlingConfig {
         handler.setRetryListeners(new RetryListener() {
             @Override
             public void failedDelivery(ConsumerRecord<?, ?> record, Exception ex, int deliveryAttempt) {
-                log.warn("Delivery attempt {} failed topic={} partition={} offset={}: {}",
-                        deliveryAttempt, record.topic(), record.partition(), record.offset(), ex.getMessage());
+                log.warn("Delivery attempt {} failed topic={} partition={} offset={}",
+                        deliveryAttempt, record.topic(), record.partition(), record.offset(), ex); // After Testing ex --> ex.getMessage();
             }
         });
         return handler;
