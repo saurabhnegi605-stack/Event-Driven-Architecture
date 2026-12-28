@@ -1,6 +1,6 @@
 # Event-Driven Order Processing System
 
-![CI](https://github.com/saurabhnegi605-stack/<your-repo>/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/saurabhnegi605-stack/Event-Driven-Architechture/actions/workflows/ci.yml/badge.svg)
 
 Three Spring Boot microservices that process an order through Apache Kafka events, using a
 choreography-based saga. Each service owns its own MySQL database. There are no direct
@@ -42,7 +42,7 @@ flowchart LR
 
 ## Tech stack
 
-Java 17, Spring Boot, Spring Kafka, Spring Data JPA, MySQL 8, Flyway, Apache Kafka (KRaft),
+Java 21, Spring Boot, Spring Kafka, Spring Data JPA, MySQL 8, Flyway, Apache Kafka (KRaft),
 MailHog, Docker and Docker Compose, JUnit 5, Mockito, Testcontainers, Awaitility,
 GitHub Actions, Spring Boot Actuator.
 
