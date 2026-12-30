@@ -19,9 +19,11 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx384m"
+    mem_limit: 786m
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:19092 --list > /dev/null 2>&1"]
-      interval: 10s
+      interval: 30s
       timeout: 10s
       retries: 10
     volumes:
@@ -38,6 +40,7 @@ services:
       ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD}
       INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+    mem_limit: 600m
     volumes:
       - mysql-data:/var/lib/mysql
       - ./infra/mysql/init:/docker-entrypoint-initdb.d
@@ -54,6 +57,8 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+    mem_limit: 64m
+
   order-service:
     build: ./order-service
     container_name: order-service
@@ -65,11 +70,19 @@ services:
       SPRING_DATASOURCE_USERNAME: order_user
       SPRING_DATASOURCE_PASSWORD: ${ORDER_DB_PASSWORD}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50"
     depends_on:
       kafka:
         condition: service_healthy
       mysql:
         condition: service_healthy
+    mem_limit: 448m
+    healthcheck:
+      test: [ "CMD", "curl", "-fsS", "http://localhost:8081/actuator/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
 
   inventory-service:
     build: ./inventory-service
@@ -82,11 +95,19 @@ services:
       SPRING_DATASOURCE_USERNAME: inventory_user
       SPRING_DATASOURCE_PASSWORD: ${INVENTORY_DB_PASSWORD}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50"
     depends_on:
       kafka:
         condition: service_healthy
       mysql:
         condition: service_healthy
+    mem_limit: 448m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
 
   notification-service:
     build: ./notification-service
@@ -101,6 +122,7 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       SPRING_MAIL_HOST: mailhog
       SPRING_MAIL_PORT: 1025
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50"
     depends_on:
       kafka:
         condition: service_healthy
@@ -108,6 +130,13 @@ services:
         condition: service_healthy
       mailhog:
         condition: service_started
+    mem_limit: 448m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
 
 volumes:
   kafka-data:
